@@ -1,0 +1,116 @@
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore'
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
+import { db, storage } from './firebase'
+
+// Only 3 completely different template layouts
+const defaultTemplates = [
+  {
+    id: 'modern-card',
+    name: 'Modern Cards',
+    category: 'Professional',
+    preview: '/templates/modern-card-preview.jpg',
+    isPremium: false,
+    layout: 'card-based',
+    styles: {
+      primaryColor: '#2563eb',
+      secondaryColor: '#1e40af',
+      fontFamily: 'Inter, sans-serif',
+      headerStyle: 'cards',
+      sectionSpacing: 'normal',
+      borderStyle: 'rounded'
+    }
+  },
+  {
+    id: 'timeline',
+    name: 'Career Timeline',
+    category: 'Creative',
+    preview: '/templates/timeline-preview.jpg',
+    isPremium: false,
+    layout: 'timeline',
+    styles: {
+      primaryColor: '#7c3aed',
+      secondaryColor: '#5b21b6',
+      fontFamily: 'Poppins, sans-serif',
+      headerStyle: 'diagonal',
+      sectionSpacing: 'wide',
+      borderStyle: 'timeline'
+    }
+  },
+  {
+    id: 'sidebar',
+    name: 'Professional Sidebar',
+    category: 'Executive',
+    preview: '/templates/sidebar-preview.jpg',
+    isPremium: true,
+    layout: 'sidebar-left',
+    styles: {
+      primaryColor: '#059669',
+      secondaryColor: '#047857',
+      fontFamily: 'Georgia, serif',
+      headerStyle: 'sidebar',
+      sectionSpacing: 'compact',
+      borderStyle: 'classic'
+    }
+  }
+]
+
+const GetDefaultTemplates = () => {
+  return Promise.resolve({ data: defaultTemplates })
+}
+
+
+const GetUserTemplates = async (userEmail) => {
+  try {
+    const q = query(
+      collection(db, 'user-templates'),
+      where('userEmail', '==', userEmail)
+    )
+    const querySnapshot = await getDocs(q)
+    const templates = []
+    querySnapshot.forEach((doc) => {
+      templates.push({
+        id: doc.id,
+        ...doc.data(),
+        isCustom: true
+      })
+    })
+    return { data: templates }
+  } catch (error) {
+    console.error('Error fetching user templates:', error)
+    throw error
+  }
+}
+
+const UploadCustomTemplate = async (templateData, userEmail) => {
+  try {
+    const docRef = await addDoc(collection(db, 'user-templates'), {
+      ...templateData,
+      userEmail,
+      createdAt: new Date().toISOString(),
+      isCustom: true
+    })
+    return { data: { id: docRef.id } }
+  } catch (error) {
+    console.error('Error uploading template:', error)
+    throw error
+  }
+}
+
+const UploadTemplateImage = async (file, templateId) => {
+  try {
+    const imageRef = ref(storage, `templates/${templateId}/${file.name}`)
+    const snapshot = await uploadBytes(imageRef, file)
+    const downloadURL = await getDownloadURL(snapshot.ref)
+    return downloadURL
+  } catch (error) {
+    console.error('Error uploading template image:', error)
+    throw error
+  }
+}
+
+export default {
+  GetDefaultTemplates,
+  GetUserTemplates,
+  UploadCustomTemplate,
+  UploadTemplateImage
+}
